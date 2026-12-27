@@ -1,0 +1,33 @@
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    # env_ignore_empty: an empty line in .env uses the default below.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
+
+    database_url: str = "postgresql://tomato:tomato@localhost:5432/tomato"
+    redis_url: str = "redis://localhost:6379/0"
+
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_small_model: str = "openai/gpt-oss-20b"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    sarvam_api_key: str = ""
+    sarvam_model: str = "sarvam-105b"
+    gnani_api_key: str = ""
+    gnani_model: str = "evon-v3.5"
+
+    # For a stream, the first two limits apply only until its first piece.
+    total_seconds: float = 40
+    try_seconds: float = 15
+    stream_gap_seconds: float = 15
+    retry_wait_seconds: float = 0.5
+
+    usd_to_inr: float = 94
+    team_memory_seconds: float = 10
+    # Opens /api/eval/team, which lets anyone create a team.
+    eval_hooks: bool = False
+
+
+settings = Settings()

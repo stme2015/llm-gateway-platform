@@ -40,7 +40,13 @@ def empty_database():
 
 
 @pytest.fixture
-def gateway(monkeypatch):
+def gateway(monkeypatch, request):
+    if "own_database" not in request.fixturenames:
+        # A new demo key would break a gateway that runs on this computer.
+        async def no_demo_team(_):
+            return "no demo team"
+
+        monkeypatch.setattr(main, "start_demo_team", no_demo_team)
     monkeypatch.setattr(main, "ready_providers", lambda: fakes.ALL)
     stream = settings.trace_stream
     with TestClient(main.app) as client:

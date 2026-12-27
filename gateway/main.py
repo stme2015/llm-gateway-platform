@@ -13,6 +13,7 @@ from gateway import eval_hooks, topics
 from control_plane import traces as trace_paths
 from gateway.breaker import Breaker
 from gateway.calls import Answer, Call, sse
+from gateway.demo import start_demo_team
 from gateway.errors import GatewayError, error
 from gateway.limits import Hold, Limits, finish_even_if_cancelled
 from gateway.privacy import hide_request
@@ -23,10 +24,15 @@ from gateway.teams import Teams
 from gateway.timing import Timing
 from gateway.traces import KEEP_LETTERS, Trace, Traces, clean
 from gateway.usage import tokens_in
+from refund_agent import api as refund_api
 from shared.db import database_url
 from shared.redis_client import connect_redis
+from shared.settings import settings
 
 log = logging.getLogger("gateway")
+
+# One agent step can take the gateway's full time limit.
+AGENT_SECONDS = settings.total_seconds + 20
 
 
 @asynccontextmanager
@@ -39,6 +45,8 @@ async def lifespan(app: FastAPI):
     app.state.redis = connect_redis()
     # No timeout here: gateway/calls.py sets a limit on every wait.
     app.state.http = httpx.AsyncClient(timeout=None)
+    app.state.agent_http = httpx.AsyncClient(base_url=settings.gateway_url, timeout=AGENT_SECONDS)
+    app.state.demo_key = await start_demo_team(app.state.db)
     app.state.teams = Teams(app.state.db)
     app.state.limits = Limits(app.state.redis)
     # Its own connection, so that slow traces never hold up the limits.
@@ -49,6 +57,7 @@ async def lifespan(app: FastAPI):
     yield
     await app.state.traces.stop()
     await trace_redis.aclose()
+    await app.state.agent_http.aclose()
     await app.state.http.aclose()
     await app.state.redis.aclose()
     await app.state.db.close()
@@ -57,6 +66,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Tomato gateway", lifespan=lifespan)
 app.include_router(eval_hooks.router)
 app.include_router(trace_paths.router)
+app.include_router(refund_api.router)
 
 
 def find_problem(body) -> tuple[str, str] | None:
@@ -121,12 +131,23 @@ async def health():
 
 @app.post("/v1/chat/completions")
 async def chat_completions(request: Request) -> Response:
+    return await answer_chat(request, request.headers.get("authorization", ""))
+
+
+@app.post("/api/demo/chat/completions")
+async def demo_chat_completions(request: Request) -> Response:
+    """The same for screens. Without a key of their own, visitors ask as the demo team."""
+    own_key = request.headers.get("authorization")
+    return await answer_chat(request, own_key or f"Bearer {request.app.state.demo_key}")
+
+
+async def answer_chat(request: Request, authorization: str) -> Response:
     timing = Timing()
     trace = Trace(uuid.uuid4().hex)
     traces = request.app.state.traces
     waited = 0.0
     try:
-        response, waited = await handle_chat(request, trace, timing)
+        response, waited = await handle_chat(request, authorization, trace, timing)
     except GatewayError as e:
         response = error(e.status, e.message, e.code, e.headers)
         waited = e.waited
@@ -178,11 +199,13 @@ async def ask_with_schema(
     return answer
 
 
-async def handle_chat(request: Request, trace: Trace, timing: Timing) -> tuple[Response, float]:
+async def handle_chat(
+    request: Request, authorization: str, trace: Trace, timing: Timing
+) -> tuple[Response, float]:
     """Returns the response and the seconds spent waiting for providers."""
     state = request.app.state
     with timing.part("key"):
-        team = await state.teams.find(request.headers.get("authorization", ""))
+        team = await state.teams.find(authorization)
     if team is None:
         raise GatewayError(401, "Missing or wrong API key.", "invalid_api_key")
     trace.team_id, trace.team = team["id"], team["name"]

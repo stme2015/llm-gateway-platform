@@ -50,4 +50,7 @@ def run(commands: list[list[str]]) -> int:
 
 if __name__ == "__main__":
     subprocess.run([sys.executable, "-m", "scripts.migrate"], check=True)
-    sys.exit(run(programs(os.environ.get("PORT", "8000"))))
+    gateway_port = os.environ.get("PORT", "8000")
+    # The refund agent calls the gateway in this same container.
+    os.environ["GATEWAY_URL"] = f"http://127.0.0.1:{gateway_port}"
+    sys.exit(run(programs(gateway_port)))

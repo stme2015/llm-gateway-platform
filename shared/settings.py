@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     # Every check costs one Redis command, day and night.
     worker_seconds: float = 15
 
+    demo_team: str = "demo"
+    demo_rpm: int = 30
+    demo_budget_inr: int = 20
+    # Where the refund agent finds the gateway.
+    gateway_url: str = "http://127.0.0.1:8000"
+
     usd_to_inr: float = 94
     team_memory_seconds: float = 10
     # Opens /api/eval/team, which lets anyone create a team.

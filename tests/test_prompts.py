@@ -4,7 +4,7 @@ import asyncpg
 import pytest
 
 from gateway.errors import GatewayError
-from gateway.prompts import Prompts, fill
+from gateway.prompts import fill
 from shared.settings import settings
 from tests.fakes import QUESTION, FakeAIs, answer, team_headers
 from tests.test_refund_agent import say, tool, site  # noqa: F401

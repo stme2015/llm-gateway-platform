@@ -1,4 +1,4 @@
-"""The 15 refund cases. Their correct decisions were confirmed by the owner."""
+"""The 15 refund cases. A person confirmed each correct decision."""
 
 
 def _case(number, message, expected, price, days_ago, late=None, problem=None, status=None):

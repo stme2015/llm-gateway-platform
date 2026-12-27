@@ -26,7 +26,7 @@ PRICES = {
     "openai/gpt-oss-20b": Price(0.17, 0.36, "USD", LITELLM, "2026-12-26"),
     "gemini-3.5-flash-lite": Price(0.30, 2.50, "USD", LITELLM, "2026-12-26"),
     "sarvam-105b": Price(
-        15, 60, "INR", "given by the owner; LiteLLM shows about 10 / 25 rupees", "2026-12-27"
+        15, 60, "INR", "entered by hand; LiteLLM shows about 10 / 25 rupees", "2026-12-27"
     ),
     "evon-v3.5": Price(
         18.81,

@@ -22,6 +22,7 @@ OPEN = {
     ("POST", "/v1/chat/completions"),
     ("POST", "/api/demo/chat/completions"),
     ("POST", "/api/refund/chat"),
+    ("GET", "/api/refund/orders"),
     ("POST", "/api/eval/team"),
     ("GET", "/api/eval/providers"),
     ("GET", "/api/summary"),

@@ -282,3 +282,12 @@ def test_too_many_demo_requests_are_refused(site, monkeypatch):
     assert [r.status_code for r in replies] == [200] * 30 + [429]
     r = say(site, "hi", [answer("hello")])
     assert r.status_code == 429 and r.json()["error"]["code"] == "rate_limit_exceeded"
+
+
+def test_the_sample_orders_match_the_facts_the_ai_reads(site):
+    shown = site.get("/api/refund/orders").json()["orders"]
+    assert [order["order_id"] for order in shown] == [f"ORD-{n}" for n in range(101, 113)]
+    r = say(site, "ORD-104", [tool("find_order", "ORD-104"), answer("ok")])
+    facts = r.json()["steps"][0]["tools"][0]["result"]
+    assert facts.pop("refund") == "none"
+    assert shown[3] == facts

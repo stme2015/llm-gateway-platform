@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from gateway.errors import GatewayError, error
 from refund_agent.agent import Chat, answer
-from refund_agent.orders import today
+from refund_agent.orders import list_orders, today
 
 router = APIRouter(prefix="/api/refund")
 
@@ -50,6 +50,11 @@ def read_chat(body) -> tuple[str, list[dict], str, str]:
             )
         ids.append(value)
     return body["message"], history, *ids
+
+
+@router.get("/orders")
+async def sample_orders(request: Request):
+    return {"orders": await list_orders(request.app.state.db, today())}
 
 
 @router.post("/chat")

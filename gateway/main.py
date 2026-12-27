@@ -8,9 +8,11 @@ import asyncpg
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from gateway import eval_hooks, topics
 from control_plane import evals as eval_paths
+from control_plane import pages
 from control_plane import prompts as prompt_paths
 from control_plane import teams as team_paths
 from control_plane import traces as trace_paths
@@ -78,6 +80,8 @@ app.include_router(refund_api.router)
 app.include_router(prompt_paths.router)
 app.include_router(eval_paths.router)
 app.include_router(team_paths.router)
+app.include_router(pages.router)
+app.mount("/static", StaticFiles(directory=pages.WEB))
 
 
 @app.exception_handler(GatewayError)

@@ -1,0 +1,34 @@
+<p class="notice">Test site. Questions and answers here are public, so please use sample details.</p>
+<form id="ask">
+<label><span>Your question</span>
+<textarea id="question" rows="3" maxlength="4000" required></textarea></label>
+<div id="samples" class="samples"><span class="quiet">Sample questions:</span></div>
+<div class="controls below">
+<label><span>Choose the AI by <span class="tech">routing policy</span></span>
+<select id="policy">
+<option value="auto">The team's own setting</option>
+<option value="best_quality">Best quality</option>
+<option value="cheapest">Cheapest</option>
+<option value="fastest">Fastest</option>
+</select></label>
+<label><span>Pretend this AI is down <span class="tech">chaos test</span></span>
+<select id="chaos"><option value="">None</option></select></label>
+<button class="main" id="send">Ask</button>
+</div>
+</form>
+<!-- own key -->
+
+<section id="result" hidden>
+<h2>Answer</h2>
+<div class="box"><div id="answer" class="text"></div><p id="problem" class="bad" role="alert" hidden></p></div>
+<p id="answer-status" class="quiet" role="status"></p>
+<h2>What was hidden <span class="tech">PII redaction</span></h2>
+<div class="pair">
+<div><h3>What you typed</h3><div id="typed" class="text"></div>
+<p class="tech">Only in this browser tab. It is not saved.</p></div>
+<div><h3>What the AI saw</h3><div id="saw" class="text"></div>
+<p id="saw-note" class="tech"></p></div>
+</div>
+<h2>The journey of this question <span class="tech">trace</span></h2>
+<div id="journey"></div>
+</section>

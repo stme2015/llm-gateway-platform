@@ -19,11 +19,8 @@ def read_order_id(value) -> str:
     return f"ORD-{found[1]}" if found else ""
 
 
-async def find_order(db: asyncpg.Pool, order_id: str, visitor: str, day: date) -> dict:
-    """Returns the facts that the AI may tell the customer."""
-    order = await db.fetchrow("SELECT * FROM orders WHERE id = $1", order_id)
-    if order is None:
-        return {"error": UNKNOWN.reason}
+def order_facts(order, day: date) -> dict:
+    """What a customer may know about an order."""
     facts = {
         "order_id": order["id"],
         "items": order["items"],
@@ -39,6 +36,19 @@ async def find_order(db: asyncpg.Pool, order_id: str, visitor: str, day: date) -
         facts["minutes_late"] = order["minutes_late"]
     if order["problem"]:
         facts["problem"] = f"{order['problem']} item: {order['problem_item']}"
+    return facts
+
+
+async def list_orders(db: asyncpg.Pool, day: date) -> list[dict]:
+    return [order_facts(row, day) for row in await db.fetch("SELECT * FROM orders ORDER BY id")]
+
+
+async def find_order(db: asyncpg.Pool, order_id: str, visitor: str, day: date) -> dict:
+    """Returns the facts that the AI may tell the customer."""
+    order = await db.fetchrow("SELECT * FROM orders WHERE id = $1", order_id)
+    if order is None:
+        return {"error": UNKNOWN.reason}
+    facts = order_facts(order, day)
     refund = await db.fetchrow(
         "SELECT status, amount_inr FROM refunds"
         " WHERE visitor = $1 AND day = $2 AND order_id = $3",

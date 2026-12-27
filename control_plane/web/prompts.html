@@ -1,0 +1,35 @@
+<p>A prompt is the instruction that the AI gets before the customer's question.
+A saved version never changes. "Live" is the version in use.</p>
+<div class="controls">
+<label><span>Prompt</span><select id="prompt"></select></label>
+<span id="status" class="quiet" role="status"></span>
+</div>
+<h2>Versions</h2>
+<div id="change"></div>
+<div id="versions"></div>
+<h2>Save a new version</h2>
+<form id="save">
+<label><span>Text <span class="tech">starts with the newest version</span></span>
+<textarea id="text" rows="10" maxlength="10000" required></textarea></label>
+<div class="controls below">
+<label><span>Admin password</span>
+<input id="password" type="password" autocomplete="off" required></label>
+<button class="main" id="save-button">Save as a new version</button>
+</div>
+<p id="save-status" class="quiet" role="status"></p>
+</form>
+
+<h2>Compare two versions <span class="tech">eval</span></h2>
+<p>Asks 15 refund cases with two versions of the prompt "refund-check" on two AIs, and counts the right decisions.
+This makes 60 real AI calls and takes about 5 minutes. Two runs a day are allowed.</p>
+<div class="controls">
+<label><span>First version</span><select id="first"></select></label>
+<label><span>Second version</span><select id="second"></select></label>
+<button type="button" id="run">Run eval</button>
+</div>
+<div id="start"></div>
+<div class="controls">
+<label><span>Show run</span><select id="runs"></select></label>
+</div>
+<p id="run-status" class="quiet" role="status"></p>
+<div id="run-result"></div>

@@ -1,0 +1,30 @@
+<p>One line for each question to an AI. Open one to see its whole journey.</p>
+<div class="controls">
+<label><span>Period</span>
+<select id="hours">
+<option value="24">Last 24 hours</option>
+<option value="168">Last 7 days</option>
+<option value="720">Last 30 days</option>
+</select></label>
+<label><span>Team</span><select id="team"><option value="">All</option></select></label>
+<label><span>AI <span class="tech">provider</span></span>
+<select id="provider"><option value="">All</option></select></label>
+<label><span>Result <span class="tech">status</span></span>
+<select id="result">
+<option value="">All</option>
+<option value="ok">Answered</option>
+<option value="refused">Refused by a rule or limit</option>
+<option value="error">Failed</option>
+</select></label>
+<label><span>Backup AI <span class="tech">fallback</span></span>
+<select id="fallback">
+<option value="">All</option>
+<option value="true">Used</option>
+<option value="false">Not used</option>
+</select></label>
+<button type="button" id="refresh">Refresh</button>
+</div>
+<p id="session" hidden>Only the traces of one chat are shown. <a href="/traces">Show all</a></p>
+<p id="status" class="quiet" role="status"></p>
+<div id="list" class="wide"></div>
+<p><button type="button" id="more" hidden>Load more</button></p>

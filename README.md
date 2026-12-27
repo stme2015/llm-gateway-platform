@@ -2,7 +2,7 @@
 
 An OpenAI-compatible gateway for Tomato's product teams, and a refund agent that uses it.
 
-**Status:** step 7. The gateway picks an AI by team policy, streams answers, supports tools, switches AI when one fails, and enforces rate limits and monthly budgets. It hides private details, refuses blocked topics and checks JSON answers. It saves a trace of every request. A refund agent runs through it. Prompts have versions, and an eval compares two versions on two models.
+**Status:** step 7B. The gateway picks an AI by team policy, streams answers, supports tools, switches AI when one fails, and enforces rate limits and monthly budgets. It hides private details, refuses blocked topics and checks JSON answers. It saves a trace of every request. A refund agent runs through it. Prompts have versions, and an eval compares two versions on two models.
 
 ## Run it (Windows)
 1. Copy `.env.example` to `.env` and fill in the keys and model names.
@@ -13,6 +13,8 @@ An OpenAI-compatible gateway for Tomato's product teams, and a refund agent that
 6. `.venv\Scripts\python -m scripts.create_team my-team` (prints the team key once). Add `cheapest` or `fastest` after the name to change the policy. Limits are optional: `--rpm 60 --token-budget 100000 --budget-inr 50`.
 7. `.venv\Scripts\python -m uvicorn gateway.main:app --port 8000`
 8. In a second window: `.venv\Scripts\python -m worker.main` (saves the traces every 15 seconds)
+
+Screens: open http://127.0.0.1:8000/ for the Dashboard. The menu leads to the Refund agent, Traces, Prompts and evals, Playground and Teams. They need no login. Changes ask for `ADMIN_PASSWORD`. Without the worker, no new traces appear.
 
 Numbers and traces: `/api/summary`, `/api/traces` and `/api/traces/<trace id>`. They need no key, so anyone who can open the gateway can read them.
 

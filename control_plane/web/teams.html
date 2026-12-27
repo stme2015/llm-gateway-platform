@@ -1,0 +1,32 @@
+<p>Each team has its own key, its own limits and its own budget for a month.</p>
+<p id="status" class="quiet" role="status"></p>
+<div id="new-key" class="box" hidden></div>
+<div id="list"></div>
+<p class="quiet">Any part of the spend that comes from Gnani is estimated.</p>
+<h2 id="form-title">Create a team</h2>
+<form id="team-form">
+<div class="controls">
+<label><span>Name</span><input id="name" maxlength="60" required></label>
+<label><span>Choose the AI by <span class="tech">routing policy</span></span>
+<select id="policy">
+<option value="best_quality">Best quality</option>
+<option value="cheapest">Cheapest</option>
+<option value="fastest">Fastest</option>
+</select></label>
+<label><span>Questions a minute <span class="tech">rpm</span></span>
+<input id="rpm" type="number" min="1" max="1000000" step="1" value="60" required></label>
+<label><span>Budget a month <span class="tech">₹, empty means no limit</span></span>
+<input id="budget" type="number" min="0" max="10000000" step="any"></label>
+<label><span>Text a month <span class="tech">tokens, empty means no limit</span></span>
+<input id="tokens" type="number" min="0" max="1000000000000" step="1"></label>
+</div>
+<label><span>Blocked topics <span class="tech">one on each line</span></span>
+<textarea id="topics" rows="3"></textarea></label>
+<div class="controls below">
+<label><span>Admin password</span>
+<input id="password" type="password" autocomplete="off" required></label>
+<button class="main" id="send">Create team</button>
+<button type="button" id="cancel" hidden>Cancel</button>
+</div>
+<p id="form-status" class="quiet" role="status"></p>
+</form>

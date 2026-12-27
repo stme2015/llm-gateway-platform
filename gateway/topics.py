@@ -77,8 +77,11 @@ def choose(cheapest: list[Provider], chaos: str | None, breakers: dict) -> list[
 
 async def is_blocked(
     check: dict, providers: list[Provider], new_call: Callable[[dict], Call], trace_id: str
-) -> tuple[bool, float]:
-    """Asks an AI. Returns the decision and the seconds spent waiting for AIs."""
+) -> tuple[bool | None, float]:
+    """Asks an AI. Returns the decision and the seconds spent waiting for AIs.
+
+    The decision is None if no AI gave a clear answer. Then the request is allowed.
+    """
     waited = 0.0
     for provider in providers:
         call = new_call(check)
@@ -100,4 +103,4 @@ async def is_blocked(
             waited += call.waited
         log.warning("trace=%s topic check failed on %s: %s", trace_id, provider.model, reason)
     log.warning("trace=%s topic check failed, request allowed", trace_id)
-    return False, waited
+    return None, waited

@@ -75,6 +75,7 @@ class Call:
         self.tries: list[dict] = [] if tries is None else tries
         self.purpose = purpose
         self.text = AnswerText()
+        self.whole = None  # also collects the pieces, if the answer may be saved
         self.stream = bool(request.get("stream"))
         self.stream_error: str | None = "customer_left"  # until the stream has ended
         options = request.get("stream_options")
@@ -293,7 +294,7 @@ class Call:
         breaker = self.breakers[answer.provider.model]
         try:
             for piece in answer.held:
-                self.text.add(piece)
+                self._remember(piece)
                 if self._is_visible(piece):
                     yield sse(piece)
             while True:
@@ -301,7 +302,7 @@ class Call:
                     piece = await anext(answer.pieces, None)
                 if piece is None:
                     break
-                self.text.add(piece)
+                self._remember(piece)
                 if self._is_visible(piece):
                     yield sse(piece)
             breaker.success()
@@ -321,6 +322,11 @@ class Call:
             yield sse(
                 {"error": {"message": message, "type": "gateway_error", "code": "stream_broken"}}
             )
+
+    def _remember(self, piece: dict) -> None:
+        self.text.add(piece)
+        if self.whole:
+            self.whole.add(piece)
 
     def _is_visible(self, piece: dict) -> bool:
         """Hides pieces with only reasoning, and the token count if the caller did not ask."""

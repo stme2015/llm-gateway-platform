@@ -1,7 +1,9 @@
+import asyncio
+
 import pytest
 
 from shared.settings import settings
-from tests.fakes import QUESTION, FakeAIs
+from tests.fakes import QUESTION, FakeAIs, answer, usage
 
 TEAM = "/api/eval/team"
 PROVIDERS = "/api/eval/providers"
@@ -60,6 +62,43 @@ def test_budget_zero_allows_nothing(hooks):
         "/v1/chat/completions", json=QUESTION, headers={"Authorization": f"Bearer {key}"}
     )
     assert r.status_code == 429 and r.json()["error"]["code"] == "budget_exceeded"
+
+
+def ask_again_and_again(client, key, times):
+    """Sends the same question, and waits each time until its answer could be saved."""
+
+    async def wait_for_saving():
+        if client.app.state.cache.tasks:
+            await asyncio.wait(client.app.state.cache.tasks)
+
+    replies = []
+    for _ in range(times):
+        headers = {"Authorization": f"Bearer {key}"}
+        replies.append(client.post("/v1/chat/completions", json=QUESTION, headers=headers))
+        client.portal.call(wait_for_saving)
+    return replies
+
+
+def test_the_same_question_uses_up_a_small_budget(own_database, hooks, monkeypatch):
+    monkeypatch.setattr(settings, "cache", True)
+    # One fake answer costs about 0.098 rupees, so the third one passes 0.25.
+    ais = FakeAIs(big=answer("fake answer", usage(1000, 1000)))
+    hooks.app.state.http = ais.http()
+    key = hooks.post(TEAM, json={"budget_inr": 0.25}).json()["api_key"]
+    replies = ask_again_and_again(hooks, key, 5)
+    assert [r.status_code for r in replies] == [200, 200, 200, 429, 429]
+    assert replies[3].json()["error"]["code"] == "budget_exceeded"
+    assert {r.headers["x-tomato-cache"] for r in replies} == {"skipped"}
+    assert len(ais.requests) == 3
+
+
+@pytest.mark.parametrize("body", [{}, {"rpm": 50}, {"budget_inr": None}])
+def test_the_cache_works_for_a_team_without_budget_inr(own_database, hooks, monkeypatch, body):
+    monkeypatch.setattr(settings, "cache", True)
+    key = hooks.post(TEAM, json=body).json()["api_key"]
+    replies = ask_again_and_again(hooks, key, 3)
+    assert [r.headers["x-tomato-cache"] for r in replies] == ["miss", "hit", "hit"]
+    assert float(replies[1].headers["x-tomato-cost-inr"]) == 0
 
 
 @pytest.mark.parametrize(

@@ -43,7 +43,14 @@ def read_options(body) -> dict:
         raise GatewayError(400, "'budget_inr' must be a number, 0 or more.", "invalid_budget")
     if not isinstance(topics, list) or not all(isinstance(t, str) for t in topics):
         raise GatewayError(400, "'blocked_topics' must be a list of texts.", "invalid_topics")
-    return {"rpm": rpm, "budget_inr": Decimal(str(budget)), "blocked_topics": topics}
+    return {
+        "rpm": rpm,
+        "budget_inr": Decimal(str(budget)),
+        "blocked_topics": topics,
+        # A budget test may repeat one question. Answers from memory cost nothing, so the
+        # budget would never run out.
+        "cache_on": "budget_inr" not in sent,
+    }
 
 
 @router.post("/team")

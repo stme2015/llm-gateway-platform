@@ -18,6 +18,7 @@ def fixed_rate(monkeypatch):
         ("openai/gpt-oss-120b", 0.33 * 94, 0.71 * 94),
         ("openai/gpt-oss-20b", 0.17 * 94, 0.36 * 94),
         ("gemini-3.5-flash-lite", 0.30 * 94, 2.50 * 94),
+        ("gemini-embedding-2", 0.20 * 94, 0),
         ("sarvam-105b", 15, 60),
         ("evon-v3.5", 18.81, 18.81),
     ],

@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     # Every check costs one Redis command, day and night.
     worker_seconds: float = 15
 
+    # Turns the cache off for all teams. Each team also has its own switch.
+    cache: bool = True
+    vector_model: str = "gemini-embedding-2"
+    # For all cache work of one request, and for its vector alone.
+    cache_seconds: float = 2
+    vector_seconds: float = 1.5
+
     prompt_memory_seconds: float = 10
     # Needed only for changes. Without it, every change is refused.
     admin_password: str = ""

@@ -103,12 +103,10 @@ class Limits:
         self.script = connection.register_script(RESERVE)
 
     async def reserve(
-        self, team, request: dict, body_bytes: int, model: str, check: Part | None = None
+        self, team, request: dict, body_bytes: int, model: str, checks: list[Part] = ()
     ) -> Hold:
-        """"check" is a second AI call that this request needs, if any."""
-        parts = [Part(model, tokens_in(body_bytes), guess_output(request))]
-        if check:
-            parts.append(check)
+        """"checks" are the other AI calls that this request may need."""
+        parts = [Part(model, tokens_in(body_bytes), guess_output(request)), *checks]
         hold = Hold(uuid.uuid4().hex, team["id"], month_key(team["id"]))
         no_limit = -1
         tokens, money = team["token_budget"], team["budget_inr"]

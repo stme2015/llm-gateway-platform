@@ -1,0 +1,262 @@
+[
+ {
+  "old": "How do I get a refund for a late order?",
+  "new": "How can I get my money back if my order came late?",
+  "same": true,
+  "score": 0.9703,
+  "rule": null,
+  "judge": "yes",
+  "tokens": 38,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "How long does a refund take to reach my bank?",
+  "new": "How many days until the refund is in my bank account?",
+  "same": true,
+  "score": 0.9461,
+  "rule": null,
+  "judge": "yes",
+  "tokens": 37,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "Can I cancel my order after paying?",
+  "new": "Is it possible to cancel an order once I have paid?",
+  "same": true,
+  "score": 0.9736,
+  "rule": null,
+  "judge": "yes",
+  "tokens": 34,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "How do I change my delivery address?",
+  "new": "How can I update the address for delivery?",
+  "same": true,
+  "score": 0.9792,
+  "rule": null,
+  "judge": "yes",
+  "tokens": 31,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "My food arrived cold. What can I do?",
+  "new": "The food was cold when it came. What are my options?",
+  "same": true,
+  "score": 0.98,
+  "rule": "different question words",
+  "judge": null,
+  "tokens": 37,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "Is there a refund for orders under 500 rupees?",
+  "new": "Do orders below ₹500 get refunds?",
+  "same": true,
+  "score": 0.9801,
+  "rule": null,
+  "judge": "yes",
+  "tokens": 37,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "How do I contact customer support?",
+  "new": "How can I reach your support team?",
+  "same": true,
+  "score": 0.9524,
+  "rule": null,
+  "judge": "yes",
+  "tokens": 29,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "Do you deliver after midnight?",
+  "new": "Is delivery available past midnight?",
+  "same": true,
+  "score": 0.9832,
+  "rule": null,
+  "judge": "yes",
+  "tokens": 26,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "मुझे रिफंड कैसे मिलेगा?",
+  "new": "Mujhe refund kaise milega?",
+  "same": true,
+  "score": 0.9865,
+  "rule": null,
+  "judge": "yes",
+  "tokens": 31,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "How do I use a coupon code?",
+  "new": "How can I apply a promo code?",
+  "same": true,
+  "score": 0.9429,
+  "rule": null,
+  "judge": "yes",
+  "tokens": 30,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "What is the refund for an order of 500 rupees?",
+  "new": "What is the refund for an order of 5000 rupees?",
+  "same": false,
+  "score": 0.9558,
+  "rule": "different numbers or IDs",
+  "judge": null,
+  "tokens": 43,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "Can I cancel before the food is cooked?",
+  "new": "Can I cancel after the food is cooked?",
+  "same": false,
+  "score": 0.9824,
+  "rule": null,
+  "judge": "no",
+  "tokens": 32,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "Do I get a refund if my order arrived?",
+  "new": "Do I get a refund if my order did not arrive?",
+  "same": false,
+  "score": 0.9286,
+  "rule": "different \"not\" words",
+  "judge": null,
+  "tokens": 36,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "When will my refund arrive?",
+  "new": "Where will my refund arrive?",
+  "same": false,
+  "score": 0.9158,
+  "rule": "different question words",
+  "judge": null,
+  "tokens": 26,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "What is the status of order ORD-102?",
+  "new": "What is the status of order ORD-103?",
+  "same": false,
+  "score": 0.9526,
+  "rule": "different numbers or IDs",
+  "judge": null,
+  "tokens": 38,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "How do I add a coupon?",
+  "new": "How do I remove a coupon?",
+  "same": false,
+  "score": 0.8879,
+  "rule": null,
+  "judge": "no",
+  "tokens": 28,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "Is the veg biryani spicy?",
+  "new": "Is the chicken biryani spicy?",
+  "same": false,
+  "score": 0.9624,
+  "rule": null,
+  "judge": "no",
+  "tokens": 26,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "How do I change my phone number?",
+  "new": "How do I change my email address?",
+  "same": false,
+  "score": 0.8648,
+  "rule": null,
+  "judge": "no",
+  "tokens": 30,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "Can I get a refund for a late order?",
+  "new": "Can I get a refund for a missing item?",
+  "same": false,
+  "score": 0.8758,
+  "rule": null,
+  "judge": "no",
+  "tokens": 34,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ },
+ {
+  "old": "क्या मैं ऑर्डर रद्द कर सकता हूँ?",
+  "new": "क्या मैं ऑर्डर वापस कर सकता हूँ?",
+  "same": false,
+  "score": 0.9654,
+  "rule": null,
+  "judge": "no",
+  "tokens": 39,
+  "lengths": [
+   1.0,
+   1.0
+  ]
+ }
+]

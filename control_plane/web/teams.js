@@ -25,7 +25,8 @@ function showTeams() {
     ["Team"], ["AI chosen by", "policy"], ["Questions a minute", "rpm", "number"],
     ["Budget a month", "₹", "number"], ["Spent this month", "₹", "number"],
     ["Text a month", "tokens", "number"], ["Text used", "tokens", "number"],
-    ["Questions", "requests", "number"], ["Blocked topics"], ["Limits"],
+    ["Questions", "requests", "number"], ["Blocked topics"],
+    ["Answers from memory", "cache"], ["Limits"],
   ], shown.map((team) => [
     team.name,
     POLICIES[team.policy] || team.policy,
@@ -36,6 +37,7 @@ function showTeams() {
     team.this_month.tokens.toLocaleString("en-IN"),
     String(team.this_month.requests),
     team.blocked_topics.join(", ") || "None",
+    team.cache_on ? `${percent(team.cache_cutoff)} alike, ${team.cache_ttl_hours} h` : "Off",
     button("Change", () => fillForm(team), "link"),
   ])));
 }
@@ -63,6 +65,9 @@ function fillForm(team) {
   byId("rpm").value = team ? team.rpm ?? "" : 60;
   byId("budget").value = team?.budget_inr ?? "";
   byId("tokens").value = team?.token_budget ?? "";
+  byId("cache-on").value = team ? String(team.cache_on) : "true";
+  byId("cutoff").value = team?.cache_cutoff ?? "";
+  byId("hours").value = team?.cache_ttl_hours ?? "";
   byId("topics").value = team ? team.blocked_topics.join("\n") : "";
   byId("password").value = "";
   say(byId("form-status"), "");
@@ -71,13 +76,18 @@ function fillForm(team) {
 
 function readForm() {
   const numberOrNull = (id) => (byId(id).value === "" ? null : Number(byId(id).value));
-  return {
+  const fields = {
     policy: byId("policy").value,
     rpm: Number(byId("rpm").value),
     budget_inr: numberOrNull("budget"),
     token_budget: numberOrNull("tokens"),
     blocked_topics: byId("topics").value.split("\n").map((t) => t.trim()).filter(Boolean),
+    cache_on: byId("cache-on").value === "true",
   };
+  // An empty field is not sent, so the usual value stays.
+  if (byId("cutoff").value !== "") fields.cache_cutoff = Number(byId("cutoff").value);
+  if (byId("hours").value !== "") fields.cache_ttl_hours = Number(byId("hours").value);
+  return fields;
 }
 
 // The key exists only in this page. It is gone when the page is left or the box is closed.

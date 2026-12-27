@@ -25,6 +25,7 @@ class Teams:
 
         team = await self.db.fetchrow(
             "SELECT t.id, t.name, t.policy, t.token_budget, t.budget_inr, t.blocked_topics,"
+            " t.cache_on, t.cache_cutoff, t.cache_ttl_hours,"
             " k.id AS key_id, k.rpm FROM api_keys k JOIN teams t ON t.id = k.team_id WHERE k.key_hash = $1",
             key_hash,
         )

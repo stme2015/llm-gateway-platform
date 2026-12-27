@@ -26,7 +26,7 @@ function showList() {
     traceLink(trace.id, dateTime(trace.created_at)),
     trace.question || "",
     trace.team,
-    trace.provider || "None",
+    trace.provider || (trace.cache_hit ? "Memory" : "None"),
     resultText(trace),
     trace.fallback === null ? "" : trace.fallback ? "Used" : "No",
     time(trace.total_ms),

@@ -31,7 +31,7 @@ async function readStream(response, onPiece) {
 }
 
 function showTrace(trace) {
-  const asked = trace.tries.some(wasAsked);
+  const asked = trace.tries.some(wasAsked) || trace.cache_hit;
   show(byId("saw"), asked ? trace.question || "" : "No AI was asked.");
   const cut = [...(trace.question || "")].length >= SAVED_LETTERS;
   byId("saw-note").textContent = !asked ? "" :
@@ -72,6 +72,7 @@ async function ask(question) {
     traceId = response.headers.get("x-tomato-trace-id");
     if (!response.ok) throw await readError(response);
     const who = `${response.headers.get("x-tomato-provider")}, ${response.headers.get("x-tomato-model")}`;
+    const saved = response.headers.get("x-tomato-cache") === "hit";
     const backup = response.headers.get("x-tomato-fallback") === "true" ? " (backup AI)" : "";
     let first = null;
     await readStream(response, (piece) => {
@@ -79,7 +80,8 @@ async function ask(question) {
       byId("answer").append(piece);
       status.textContent = `${who}${backup} is answering`;
     });
-    status.textContent = `Answered by ${who}${backup}. Seen from this browser: ` +
+    status.textContent = (saved ? `Answered from memory. The saved answer was written by ${who}.`
+      : `Answered by ${who}${backup}.`) + ` Seen from this browser: ` +
       `first piece after ${time(first)}, complete after ${time(performance.now() - started)}.`;
   } catch (problem) {
     status.textContent = "";

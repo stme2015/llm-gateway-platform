@@ -140,6 +140,7 @@ const OWN_STEPS = [
   ["Checked the rules", ["checking"]],
   ["Chose an AI", ["choosing"]],
   ["Set aside and corrected the budget", ["limits"]],
+  ["Looked in memory", ["cache"]],
 ];
 const OTHER_STEPS = ["build", "cleaning", "other"];
 
@@ -153,6 +154,13 @@ function tryStep(attempt, trace) {
   if (attempt.error) return [`${attempt.provider} failed`, time(attempt.ms), `${attempt.error} ${attempt.model}`, "bad"];
   if (attempt.purpose === "topic check") {
     return [`${attempt.provider} checked the topic`, time(attempt.ms), who];
+  }
+  if (attempt.purpose === "cache vector") {
+    const score = attempt.score === undefined ? "" : `, closest ${percent(attempt.score)} alike`;
+    return ["Compared with saved questions", time(attempt.ms), `${attempt.result || ""}${score}, ${who}`];
+  }
+  if (attempt.purpose === "cache check") {
+    return [`${attempt.provider} checked the saved answer`, time(attempt.ms), `${attempt.result}, ${who}`];
   }
   const text = trace.stream ? `first piece after ${time(attempt.ms)}` : time(attempt.ms);
   if (attempt.purpose === "repair") return [`${attempt.provider} repaired the answer`, text, who];
@@ -182,6 +190,7 @@ function journey(trace) {
     steps.push([label, time(left), trace.stream ? "streaming" : "backoff"]);
   }
   steps.push(["Other work of our own", time(sum(OTHER_STEPS)), OTHER_STEPS.join(" + ")]);
+  if (trace.cache_hit) steps.push(["Answered from memory", "no new answer needed", "cache hit"]);
   if (trace.error) steps.push(["Ended with a problem", `status ${trace.status}`, trace.error, "bad"]);
 
   const list = steps.map(([label, when, small, kind]) =>

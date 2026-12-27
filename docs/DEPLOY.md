@@ -39,6 +39,7 @@ The tables are created when the gateway starts.
 | `EVAL_HOOKS` | for the test program | `true` opens `/api/eval/...` |
 | `ADMIN_PASSWORD` | for changes | a long password you make up. Without it, nobody can save prompts, promote, change teams or start an eval |
 | `USD_TO_INR` | no | rupees for one dollar |
+| `CACHE` | no | `false` turns answers from memory off for all teams |
 
 Do not set `PORT`: Render gives it. Model names have defaults, so they are not needed.
 

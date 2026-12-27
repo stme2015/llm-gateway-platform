@@ -19,6 +19,12 @@
 <input id="budget" type="number" min="0" max="10000000" step="any"></label>
 <label><span>Text a month <span class="tech">tokens, empty means no limit</span></span>
 <input id="tokens" type="number" min="0" max="1000000000000" step="1"></label>
+<label><span>Answers from memory <span class="tech">semantic cache</span></span>
+<select id="cache-on"><option value="true">On</option><option value="false">Off</option></select></label>
+<label><span>How alike <span class="tech">cutoff 0 to 1, empty means usual</span></span>
+<input id="cutoff" type="number" min="0" max="1" step="any"></label>
+<label><span>Keep for hours <span class="tech">TTL, empty means usual</span></span>
+<input id="hours" type="number" min="1" max="720" step="1"></label>
 </div>
 <label><span>Blocked topics <span class="tech">one on each line</span></span>
 <textarea id="topics" rows="3"></textarea></label>

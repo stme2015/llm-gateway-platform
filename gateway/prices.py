@@ -38,10 +38,18 @@ PRICES = {
     ),
 }
 
+# Makes vectors for the cache. It never answers a customer, so it is not in the list above.
+# It writes nothing, so there is no output price.
+VECTOR_PRICES = {
+    "gemini-embedding-2": Price(0.20, 0, "USD", "Google's price page", "2026-12-27"),
+}
+
 
 def rupees(model: str) -> tuple[float, float]:
     if model in PRICES:
         return PRICES[model].in_rupees()
+    if model in VECTOR_PRICES:
+        return VECTOR_PRICES[model].in_rupees()
     # A model without a price is charged at the highest known one, so it is never free.
     known = [price.in_rupees() for price in PRICES.values()]
     return max(i for i, _ in known), max(o for _, o in known)

@@ -2,7 +2,7 @@
 
 An OpenAI-compatible gateway for Tomato's product teams, and a refund agent that uses it.
 
-**Status:** step 7B. The gateway picks an AI by team policy, streams answers, supports tools, switches AI when one fails, and enforces rate limits and monthly budgets. It hides private details, refuses blocked topics and checks JSON answers. It saves a trace of every request. A refund agent runs through it. Prompts have versions, and an eval compares two versions on two models.
+**Status:** step 8. The gateway picks an AI by team policy, streams answers, supports tools, switches AI when one fails, and enforces rate limits and monthly budgets. It hides private details, refuses blocked topics and checks JSON answers. It saves a trace of every request. A refund agent runs through it. Prompts have versions, and an eval compares two versions on two models.
 
 ## Run it (Windows)
 1. Copy `.env.example` to `.env` and fill in the keys and model names.
@@ -32,6 +32,12 @@ Small real eval, 2 cases and 8 AI calls, needs the worker too: `.venv\Scripts\py
 
 Screens ask questions at `/api/demo/chat/completions`, which works like `/v1/chat/completions` but needs no key. It uses the shared team `demo` (30 requests a minute, 20 rupees a month).
 
+Cache: a repeated question is answered from memory, for the same team only. The header `X-Tomato-Cache` says `hit`, `miss` or `skipped`. The cutoff 0.94 was chosen from 20 labelled pairs: 9 answers were served and 9 were right. The same pairs chose the cutoff, and 20 are few, so this is a first measure and not a promise. `python -m scripts.score_cache --show` prints every pair without using quota. Real check, uses quota and needs the worker too: `.venv\Scripts\python -m scripts.check_cache`
+
 Our own time per request, with a fake AI: `.venv\Scripts\python -m scripts.measure_overhead`
 
 Test addresses `/api/eval/team` and `/api/eval/providers`: set `EVAL_HOOKS=true` in `.env`. They have no password, so anyone who finds them can create a team.
+
+## Known limits
+- Teams made at `/api/eval/team` with `budget_inr` have the cache switched off, so that a budget test measures real spending. Without `budget_inr`, the cache is on. The answer of that address does not say which one it is, but the header `X-Tomato-Cache` does: `skipped` means the cache was not used.
+- All other teams start with the cache on, also when they have a budget. A question answered from memory with the same words costs 0 rupees. It still counts for requests per minute.

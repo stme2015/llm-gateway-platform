@@ -18,6 +18,8 @@ from tests import fakes
 @pytest.fixture(autouse=True)
 def test_settings(monkeypatch):
     monkeypatch.setattr(settings, "retry_wait_seconds", 0.01)
+    # Many tests repeat one question and expect the AI to get it each time.
+    monkeypatch.setattr(settings, "cache", False)
     # Fake answers must never reach the real traces.
     monkeypatch.setattr(settings, "trace_stream", f"test-{uuid.uuid4()}")
 

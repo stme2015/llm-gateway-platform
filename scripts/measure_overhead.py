@@ -63,6 +63,8 @@ if __name__ == "__main__":
     settings.trace_stream = f"measure-{uuid.uuid4()}"
     # A new demo key would break a gateway that runs on this computer.
     settings.demo_team = f"measure-{uuid.uuid4()}"
+    # All questions are the same, and an answer from memory would skip most of the work.
+    settings.cache = False
     main.ready_providers = lambda: [FAKE_AI]
     server = uvicorn.Server(
         uvicorn.Config(main.app, host="127.0.0.1", port=PORT, log_level="warning")

@@ -18,6 +18,7 @@ from control_plane import teams as team_paths
 from control_plane import traces as trace_paths
 from control_plane.admin import PasswordGuard
 from gateway.breaker import Breaker
+from gateway.cache import Cache, Lookup, group_key, guesses, hit_reply, plain_question
 from gateway.calls import Answer, Call, sse
 from gateway.demo import start_demo_team
 from gateway.errors import GatewayError, error
@@ -41,6 +42,7 @@ log = logging.getLogger("gateway")
 
 # One agent step can take the gateway's full time limit.
 AGENT_SECONDS = settings.total_seconds + 20
+CACHE_WORDS = {True: "hit", False: "miss", None: "skipped"}
 
 
 @asynccontextmanager
@@ -59,12 +61,14 @@ async def lifespan(app: FastAPI):
     app.state.prompts = Prompts(app.state.db)
     app.state.teams = Teams(app.state.db)
     app.state.limits = Limits(app.state.redis)
+    app.state.cache = Cache(app.state.db)
     # Its own connection, so that slow traces never hold up the limits.
     trace_redis = connect_redis()
     app.state.traces = Traces(trace_redis)
     app.state.breakers = defaultdict(Breaker)
     app.state.times = Times()
     yield
+    await app.state.cache.stop()
     await app.state.traces.stop()
     await trace_redis.aclose()
     await app.state.agent_http.aclose()
@@ -120,7 +124,8 @@ class StreamReply(StreamingResponse):
     """Cleans up after a stream, even if the customer leaves: connection, budget and trace."""
 
     def __init__(
-        self, call: Call, answer: Answer, limits: Limits, hold: Hold, trace: Trace, traces: Traces
+        self, call: Call, answer: Answer, limits: Limits, hold: Hold, trace: Trace,
+        traces: Traces, cache: Cache | None = None, lookup: Lookup | None = None,
     ):
         super().__init__(
             call.relay(answer),
@@ -129,6 +134,7 @@ class StreamReply(StreamingResponse):
         )
         self.call, self.answer, self.limits, self.hold = call, answer, limits, hold
         self.trace, self.traces = trace, traces
+        self.cache, self.lookup = cache, lookup
 
     async def __call__(self, scope, receive, send):
         try:
@@ -144,6 +150,8 @@ class StreamReply(StreamingResponse):
             self.trace.error = self.call.stream_error
             self.trace.answer = self.call.text
             self.traces.add(self.trace)
+            if self.lookup and self.call.stream_error is None:
+                self.cache.save_later(self.lookup, self.answer.provider)
 
 
 @app.get("/health")
@@ -182,6 +190,7 @@ async def answer_chat(request: Request, authorization: str) -> Response:
     overhead_ms, parts = timing.finish(waited)
     response.headers["X-Tomato-Trace-Id"] = trace.id
     response.headers["X-Tomato-Hidden"] = str(trace.hidden)
+    response.headers["X-Tomato-Cache"] = CACHE_WORDS[trace.cache_hit]
     if trace.prompt:
         response.headers["X-Tomato-Prompt"] = f"{trace.prompt}@{trace.prompt_version}"
     # The cost of a stream is known only when it ends, and headers are sent first.
@@ -225,6 +234,18 @@ async def ask_with_schema(
                 "schema_failed",
             )
     return answer
+
+
+def reply_at_once(reply: dict, stream: bool, wants_usage: bool) -> Response:
+    """Sends a finished answer, as one reply or in the form of a stream."""
+    if not stream:
+        return JSONResponse(reply)
+    pieces = [sse(piece) for piece in as_pieces(reply, wants_usage)]
+    return Response(
+        "".join(pieces) + "data: [DONE]\n\n",
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 async def handle_chat(
@@ -289,6 +310,12 @@ async def handle_chat(
             raise GatewayError(
                 503, "No AI provider is set up. Check the .env file.", "no_provider"
             )
+        # An eval turns switching off, and a chaos request tests the backup: both need an AI.
+        real = may_switch and "x-tomato-chaos" not in request.headers
+        may_use_cache = settings.cache and team["cache_on"] and real
+        plain = None
+        if may_use_cache and not trace.hidden and not schema:
+            plain = plain_question(body)
         order = make_order(
             providers, body.get("model"), team["policy"], state.times, bool(body.get("stream"))
         )
@@ -300,31 +327,53 @@ async def handle_chat(
             checkers = topics.choose(cheapest, chaos, state.breakers)
             check = topics.make_check(blocked, question)
             check_guess = topics.guess(check, cheapest[0].model)
+        guessed = [check_guess] if checkers else []
+        if plain:
+            guessed += guesses(plain)
 
     with timing.part("limits"):
-        hold = await state.limits.reserve(
-            team, body, size, order[0].model, check_guess if checkers else None
-        )
+        hold = await state.limits.reserve(team, body, size, order[0].model, guessed)
 
-    def new_check(check_request: dict) -> Call:
+    def new_check(check_request: dict, purpose: str = "topic check") -> Call:
         # Short yes or no answers must not change the times that "fastest" uses.
         return Call(
             state.http, state.breakers, Times(), check_request, trace.id, timing,
-            check_guess.input_tokens, trace.usages, trace.tries, "topic check",
+            tokens_in(len(json.dumps(check_request, ensure_ascii=False).encode())),
+            trace.usages, trace.tries, purpose,
         )
 
     call = Call(
         state.http, state.breakers, state.times, body, trace.id, timing,
         tokens_in(size), trace.usages, trace.tries,
     )
-    answer = None
+    lookup = None
+    if plain:
+        models = [p.model for p in providers]
+        prompt_used = [trace.prompt, trace.prompt_version]
+        lookup = Lookup(
+            state.db, state.http, state.breakers, team,
+            group_key(body, trace.policy, models, prompt_used, blocked),
+            plain, providers, timing, trace.usages, trace.tries, new_check,
+        )
+        call.whole = lookup.whole
+    answer = hit = None
     waited = 0.0
     try:
-        if check:
+        if lookup:
+            hit = await lookup.same_words()
+        if check and not hit:
             is_blocked, waited = await topics.is_blocked(check, checkers, new_check, trace.id)
             if is_blocked:
                 raise topics.refusal()
-        if schema:
+            if lookup and is_blocked is None:
+                lookup.may_save = False
+        if lookup:
+            hit = hit or await lookup.similar()
+            waited += lookup.waited
+            trace.cache_hit = hit is not None
+        if hit:
+            pass
+        elif schema:
             answer = await ask_with_schema(call, schema, order, chaos)
         else:
             answer = await call.run(order, chaos)
@@ -337,21 +386,29 @@ async def handle_chat(
             with timing.part("limits"):
                 await finish_even_if_cancelled(state.limits.settle(hold, call.usages))
 
+    if hit:
+        # No AI answered this request, so the trace names none. The headers name the first writer.
+        reply = hit_reply(hit, trace.usages)
+        trace.answer.add(reply)
+        response = reply_at_once(reply, trace.stream, wants_usage)
+        response.headers["X-Tomato-Provider"] = hit["provider"]
+        response.headers["X-Tomato-Model"] = hit["model"]
+        response.headers["X-Tomato-Fallback"] = "false"
+        return response, waited
+
     trace.provider, trace.model = answer.provider.name, answer.provider.model
     trace.fallback = answer.provider != order[0]
     if not call.stream:
         trace.answer.add(answer.reply)
+        if lookup:
+            lookup.whole.add(answer.reply)
+            state.cache.save_later(lookup, answer.provider)
     if call.stream:
-        response = StreamReply(call, answer, state.limits, hold, trace, state.traces)
-    elif trace.stream:
-        pieces = [sse(piece) for piece in as_pieces(answer.reply, wants_usage)]
-        response = Response(
-            "".join(pieces) + "data: [DONE]\n\n",
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache"},
+        response = StreamReply(
+            call, answer, state.limits, hold, trace, state.traces, state.cache, lookup
         )
     else:
-        response = JSONResponse(answer.reply)
+        response = reply_at_once(answer.reply, trace.stream, wants_usage)
     response.headers["X-Tomato-Provider"] = answer.provider.name
     response.headers["X-Tomato-Model"] = answer.provider.model
     response.headers["X-Tomato-Fallback"] = "true" if trace.fallback else "false"

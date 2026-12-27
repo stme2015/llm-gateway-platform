@@ -9,17 +9,19 @@ from control_plane.admin import need_password, read_body
 from gateway.errors import GatewayError
 from gateway.routing import POLICIES
 from gateway.traces import clean
-from shared.teams import add_team
+from shared.teams import CACHE_FIELDS, add_team
 
 router = APIRouter(prefix="/api/teams")
 
 MAX_NAME = 60
 MAX_TOPICS, MAX_TOPIC_LETTERS = 50, 100
 MAX_TOKENS = 10**12
-TEAM_FIELDS = ("policy", "token_budget", "budget_inr", "blocked_topics")
+MAX_HOURS = 720
+TEAM_FIELDS = ("policy", "token_budget", "budget_inr", "blocked_topics", *CACHE_FIELDS)
 
 LIST = """
 SELECT t.id, t.name, t.policy, t.token_budget, t.budget_inr, t.blocked_topics, t.created_at,
+    t.cache_on, t.cache_cutoff, t.cache_ttl_hours,
     (SELECT max(rpm) FROM api_keys WHERE team_id = t.id) AS rpm,
     u.requests, u.tokens, u.money
 FROM teams t LEFT JOIN LATERAL (
@@ -63,6 +65,13 @@ def read_fields(body: dict) -> dict:
         or not all(isinstance(t, str) and 0 < len(t.strip()) <= MAX_TOPIC_LETTERS for t in topics)
     ):
         refuse("blocked_topics", f"a list of up to {MAX_TOPICS} short texts")
+    if type(fields.get("cache_on", True)) is not bool:
+        refuse("cache_on", "true or false")
+    if not _is_number(fields.get("cache_cutoff", 1), 0, 1):
+        refuse("cache_cutoff", "a number from 0 to 1")
+    hours = fields.get("cache_ttl_hours", 1)
+    if type(hours) is not int or not 1 <= hours <= MAX_HOURS:
+        refuse("cache_ttl_hours", f"a whole number from 1 to {MAX_HOURS}")
     if topics:
         fields["blocked_topics"] = [clean(t).strip() for t in topics]
     return fields

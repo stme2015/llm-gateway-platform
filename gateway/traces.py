@@ -84,6 +84,8 @@ class Trace:
     status: int = 0
     error: str | None = None
     hidden: int = 0
+    # Empty means the cache was not used.
+    cache_hit: bool | None = None
     session: str | None = None
     question: str | None = None
     prompt: str | None = None
@@ -97,7 +99,7 @@ class Trace:
     def as_data(self) -> dict:
         same = (
             "id", "created_at", "team_id", "team", "policy", "provider", "model", "tries",
-            "fallback", "stream", "status", "error", "hidden", "session", "question",
+            "fallback", "stream", "status", "error", "hidden", "cache_hit", "session", "question",
             "prompt", "prompt_version",
         )
         return {
@@ -108,7 +110,6 @@ class Trace:
             "total_ms": round((time.perf_counter() - self.started) * 1000, 1),
             "overhead_ms": round(self.overhead_ms, 2),
             "overhead_parts": {k: round(v, 2) for k, v in self.overhead_parts.items()},
-            "cache_hit": None,
             "answer": self.answer.short() or None,
         }
 

@@ -5,8 +5,8 @@ class Settings(BaseSettings):
     # env_ignore_empty: an empty line in .env uses the default below.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
-    database_url: str = "postgresql://tomato:tomato@localhost:5432/tomato"
-    redis_url: str = "redis://localhost:6379/0"
+    database_url: str = "postgresql://tomato:tomato@127.0.0.1:5432/tomato"
+    redis_url: str = "redis://127.0.0.1:6379/0"
 
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     try_seconds: float = 15
     stream_gap_seconds: float = 15
     retry_wait_seconds: float = 0.5
+
+    redis_connect_timeout_seconds: float = 3
+    redis_timeout_seconds: float = 3
 
     usd_to_inr: float = 94
     team_memory_seconds: float = 10

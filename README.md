@@ -9,11 +9,11 @@ An OpenAI-compatible gateway for Tomato's product teams, and a refund agent that
 2. `docker compose up -d`
 3. `python -m venv .venv`
 4. `.venv\Scripts\python -m pip install -r requirements.txt`
-5. `.venv\Scripts\python -m scripts.create_team my-team` (prints the team key once). Add `cheapest` or `fastest` after the name to change the policy. Limits are optional: `--rpm 60 --token-budget 100000 --budget-inr 50`.
-6. `.venv\Scripts\python -m uvicorn gateway.main:app --port 8000`
+5. `.venv\Scripts\python -m scripts.migrate` (creates the tables; run it again after a new file in `db/`)
+6. `.venv\Scripts\python -m scripts.create_team my-team` (prints the team key once). Add `cheapest` or `fastest` after the name to change the policy. Limits are optional: `--rpm 60 --token-budget 100000 --budget-inr 50`.
+7. `.venv\Scripts\python -m uvicorn gateway.main:app --port 8000`
 
-SQL files in `db/` run by themselves only on an empty database. To add a new one to an existing database, run it by name, for example:
-`docker compose exec postgres psql -U tomato -d tomato -f /docker-entrypoint-initdb.d/003_limits.sql`
+To put it online, see `docs/DEPLOY.md`.
 
 Tests, with fake AIs: `.venv\Scripts\python -m pytest -q`. Tests use a pretend AI, to save money and to create failures. The running app uses real AIs.
 

@@ -8,7 +8,6 @@ services:
     ports: ["127.0.0.1:5432:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./db:/docker-entrypoint-initdb.d:ro   # runs only when the volume is empty
   redis:
     image: redis:7
     # Budgets live in Redis, so it saves every change to disk.

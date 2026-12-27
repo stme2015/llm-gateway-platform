@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 
 import asyncpg
 import httpx
-import redis.asyncio as redis
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
@@ -20,7 +19,8 @@ from gateway.routing import Times, make_order
 from gateway.teams import Teams
 from gateway.timing import Timing
 from gateway.usage import tokens_in
-from shared.settings import settings
+from shared.db import database_url
+from shared.redis_client import connect_redis
 
 log = logging.getLogger("gateway")
 
@@ -31,10 +31,8 @@ async def lifespan(app: FastAPI):
         log.addHandler(logging.StreamHandler())
         log.setLevel(logging.INFO)
     # Connections are opened once and shared by all requests.
-    app.state.db = await asyncpg.create_pool(settings.database_url)
-    app.state.redis = redis.from_url(
-        settings.redis_url, socket_connect_timeout=1, socket_timeout=1
-    )
+    app.state.db = await asyncpg.create_pool(database_url(), min_size=1)
+    app.state.redis = connect_redis()
     # No timeout here: gateway/calls.py sets a limit on every wait.
     app.state.http = httpx.AsyncClient(timeout=None)
     app.state.teams = Teams(app.state.db)

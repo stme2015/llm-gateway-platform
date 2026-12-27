@@ -4,6 +4,7 @@ import time
 import httpx
 import pytest
 
+from gateway import providers
 from gateway.calls import GatewayError
 from shared.settings import settings
 from tests.fakes import (
@@ -184,7 +185,19 @@ def test_time_of_each_part_adds_up_to_the_overhead(gateway):
     assert total == pytest.approx(float(r.headers["x-tomato-overhead-ms"]), abs=0.15)
 
 
-def test_health_lists_each_name_once(gateway):
+def test_health_lists_each_name_once(gateway, monkeypatch):
+    monkeypatch.setattr(providers, "ready_providers", lambda: ALL)
+    assert [p.name for p in ALL].count("groq") == 2
     names = gateway.get("/health").json()["providers"]
     assert names == ["groq", "gemini", "sarvam", "gnani"]
-    assert len(ALL) == 5
+
+
+def test_health_needs_no_database_and_no_redis(gateway):
+    state = gateway.app.state
+    saved = dict(state._state)
+    try:
+        for name in ("db", "redis", "teams", "limits"):
+            setattr(state, name, None)
+        assert gateway.get("/health").status_code == 200
+    finally:
+        state._state.update(saved)

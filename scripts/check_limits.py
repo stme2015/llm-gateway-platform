@@ -6,20 +6,20 @@ import uuid
 
 import asyncpg
 import httpx
-import redis.asyncio as redis
 
 from gateway.limits import month_key
 from gateway.providers import ready_providers
 from scripts.check_gateway import PATH, URL, show
 from scripts.create_team import create_team
+from shared.db import database_url
 from shared.keys import hash_key
-from shared.settings import settings
+from shared.redis_client import connect_redis
 
 
 async def counted(key: str) -> tuple[int, float]:
     """Reads the tokens and rupees that the gateway counted for a team."""
-    db = await asyncpg.connect(settings.database_url)
-    connection = redis.from_url(settings.redis_url)
+    db = await asyncpg.connect(database_url())
+    connection = connect_redis()
     try:
         team_id = await db.fetchval(
             "SELECT team_id FROM api_keys WHERE key_hash = $1", hash_key(key)

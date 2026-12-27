@@ -5,12 +5,12 @@ from decimal import Decimal
 import asyncpg
 
 from gateway.routing import POLICIES
-from shared.settings import settings
+from shared.db import database_url
 from shared.teams import add_team
 
 
 async def create_team(name: str, policy: str = "best_quality", **limits) -> str:
-    db = await asyncpg.connect(settings.database_url)
+    db = await asyncpg.connect(database_url())
     try:
         return await add_team(db, name, policy, **limits)
     finally:

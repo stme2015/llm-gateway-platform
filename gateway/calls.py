@@ -14,6 +14,7 @@ from gateway.errors import GatewayError
 from gateway.providers import Provider
 from gateway.routing import Times
 from gateway.timing import Timing
+from gateway.traces import AnswerText
 from gateway.usage import Usage
 from shared.settings import settings
 
@@ -59,6 +60,8 @@ class Call:
         timing: Timing | None = None,
         input_guess: int = 0,
         usages: list[Usage] | None = None,
+        tries: list[dict] | None = None,
+        purpose: str = "answer",
     ):
         self.http = http
         self.breakers = breakers
@@ -69,7 +72,11 @@ class Call:
         self.input_guess = input_guess
         # One for each try. Several calls for one customer request can share the list.
         self.usages: list[Usage] = [] if usages is None else usages
+        self.tries: list[dict] = [] if tries is None else tries
+        self.purpose = purpose
+        self.text = AnswerText()
         self.stream = bool(request.get("stream"))
+        self.stream_error: str | None = "customer_left"  # until the stream has ended
         options = request.get("stream_options")
         self.wants_usage = isinstance(options, dict) and bool(options.get("include_usage"))
         self.deadline = time.perf_counter() + settings.total_seconds
@@ -79,6 +86,9 @@ class Call:
     async def run(
         self, order: list[Provider], chaos: str | None = None, may_retry: bool = True
     ) -> Answer:
+        for provider in order:
+            if provider.name == chaos:
+                self._skip(provider, "chaos header")
         allowed = [p for p in order if p.name != chaos and self._can_do_tools(p)]
         if not allowed:
             raise GatewayError(503, "No AI provider is available for this request.", "no_provider")
@@ -88,6 +98,7 @@ class Call:
             if self._time_left() <= 0:
                 break
             if not self.breakers[provider.model].allow(self):
+                self._skip(provider, "resting after failures")
                 continue
             tried = True
             answer = await self._try_provider(provider, may_retry)
@@ -103,6 +114,22 @@ class Call:
         if self._time_left() <= 0 or (self.last_failure and self.last_failure.timed_out):
             raise GatewayError(504, "The AI providers took too long to answer.", "provider_timeout")
         raise GatewayError(502, f"No AI answered. Last: {self.last_failure.reason}", "provider_error")
+
+    def _note(self, provider: Provider, seconds: float, error: str | None, **extra) -> None:
+        self.tries.append(
+            {
+                "provider": provider.name,
+                "model": provider.model,
+                "purpose": self.purpose,
+                "ms": round(seconds * 1000, 1),
+                "error": error,
+                **extra,
+            }
+        )
+
+    def _skip(self, provider: Provider, reason: str) -> None:
+        # "ignore" keeps an AI that was not asked out of the health numbers.
+        self._note(provider, 0, f"skipped: {reason}", ignore=True)
 
     def _can_do_tools(self, provider: Provider) -> bool:
         uses_tools = self.request.get("tools") or any(
@@ -150,6 +177,23 @@ class Call:
             self.waited += pause
 
     async def _one_try(self, provider: Provider) -> Answer:
+        start = time.perf_counter()
+        try:
+            answer = await self._timed_try(provider)
+        except Failed as failure:
+            self._note(provider, time.perf_counter() - start, failure.reason)
+            raise
+        except GatewayError:
+            seconds = time.perf_counter() - start
+            self._note(provider, seconds, "refused the request (400)", ignore=True)
+            raise
+        except BaseException as e:
+            self._note(provider, time.perf_counter() - start, f"stopped: {type(e).__name__}")
+            raise
+        self._note(provider, time.perf_counter() - start, None)
+        return answer
+
+    async def _timed_try(self, provider: Provider) -> Answer:
         limit = min(settings.try_seconds, self._time_left())
         start = time.perf_counter()
         own_work = self.timing.get("build", "cleaning")
@@ -249,6 +293,7 @@ class Call:
         breaker = self.breakers[answer.provider.model]
         try:
             for piece in answer.held:
+                self.text.add(piece)
                 if self._is_visible(piece):
                     yield sse(piece)
             while True:
@@ -256,9 +301,11 @@ class Call:
                     piece = await anext(answer.pieces, None)
                 if piece is None:
                     break
+                self.text.add(piece)
                 if self._is_visible(piece):
                     yield sse(piece)
             breaker.success()
+            self.stream_error = None
             yield "data: [DONE]\n\n"
         except (Failed, TimeoutError, httpx.HTTPError) as problem:
             breaker.failure()
@@ -268,6 +315,8 @@ class Call:
                 answer.provider.model,
                 type(problem).__name__,
             )
+            self.stream_error = "stream_broken"
+            self.tries[-1]["error"] = "stopped in the middle of the answer"
             message = f"{answer.provider.name} stopped in the middle of the answer."
             yield sse(
                 {"error": {"message": message, "type": "gateway_error", "code": "stream_broken"}}

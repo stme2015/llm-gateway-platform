@@ -1,8 +1,6 @@
 import asyncio
 import sys
 import time
-import uuid
-from urllib.parse import urlsplit
 
 import asyncpg
 import pytest
@@ -13,21 +11,6 @@ from scripts.start import programs, run
 from shared.db import database_url
 from shared.redis_client import connect_redis
 from shared.settings import settings
-
-
-@pytest.fixture
-def empty_database():
-    """A new database for one test, so the real one is never touched."""
-    name = f"test_{uuid.uuid4().hex}"
-
-    async def admin(command):
-        db = await asyncpg.connect(database_url())
-        await db.execute(command)
-        await db.close()
-
-    asyncio.run(admin(f"CREATE DATABASE {name}"))
-    yield urlsplit(database_url())._replace(path=f"/{name}").geturl()
-    asyncio.run(admin(f"DROP DATABASE {name} WITH (FORCE)"))
 
 
 def query(url, sql):
@@ -103,7 +86,8 @@ def test_when_one_program_stops_all_stop():
 
 
 def test_gateway_uses_the_given_port_and_one_process():
-    [command] = programs("12345")
+    command, worker = programs("12345")
+    assert worker[1:] == ["-m", "worker.main"]
     assert command[command.index("--port") + 1] == "12345"
     assert command[command.index("--workers") + 1] == "1"
     assert command[command.index("--host") + 1] == "0.0.0.0"

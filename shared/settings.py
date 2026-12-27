@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     redis_connect_timeout_seconds: float = 3
     redis_timeout_seconds: float = 3
 
+    trace_list_length: int = 1000
+    trace_stream: str = "traces"
+    trace_stream_length: int = 5000
+    # Every check costs one Redis command, day and night.
+    worker_seconds: float = 15
+
     usd_to_inr: float = 94
     team_memory_seconds: float = 10
     # Opens /api/eval/team, which lets anyone create a team.

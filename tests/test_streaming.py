@@ -7,6 +7,7 @@ import pytest
 
 from gateway.breaker import MAX_FAILURES, Breaker
 from gateway.main import StreamReply
+from gateway.traces import Trace
 from shared.settings import settings
 from tests.fakes import BIG, GEMINI, QUESTION, FakeAIs, new_call, piece, stream, team_headers
 
@@ -111,6 +112,11 @@ class FakeLimits:
         self.settled.append((hold, usages))
 
 
+class FakeTraces:
+    def __init__(self, saved):
+        self.add = saved.append
+
+
 def test_customer_leaving_closes_the_provider_connection():
     breakers = defaultdict(Breaker)
     for _ in range(MAX_FAILURES):
@@ -132,9 +138,11 @@ def test_customer_leaving_closes_the_provider_connection():
 
         scope = {"type": "http", "asgi": {"spec_version": "2.0"}}
         limits = FakeLimits()
-        reply = StreamReply(call, answer, limits, "hold")
+        saved = []
+        reply = StreamReply(call, answer, limits, "hold", Trace("t1"), FakeTraces(saved))
         await asyncio.wait_for(reply(scope, receive, send), 2)
         assert limits.settled == [("hold", call.usages)]
+        assert [(t.id, t.error) for t in saved] == [("t1", "customer_left")]
         return answer
 
     answer = asyncio.run(leave_early())

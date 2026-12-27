@@ -56,7 +56,9 @@ Do not set `PORT`: Render gives it. Model names have defaults, so they are not n
 
 ## Good to know
 - **Sleep:** Render's free plan sleeps after 15 minutes without visitors and takes about a minute to wake. The first question after that may fail for an impatient program. A free uptime service that opens `/health` every 10 minutes keeps it awake. `/health` does not use Neon or Upstash.
-- **Upstash limit:** 500,000 commands a month. One answered request uses 16, so that is about 31,000 requests.
+- **Upstash limit:** 500,000 commands a month. The worker checks for new traces every 15 seconds, which is 172,800 commands in 30 days. One answered request uses 17 or 18. So there is room for about 18,000 requests a month. `WORKER_SECONDS=30` saves half of the worker's commands.
+- **Open pages:** `/api/summary` and `/api/traces` need no key. Anyone can read the first 300 letters of every question and answer. Phone, email, Aadhaar and PAN are hidden, but names and addresses are not.
+- **Neon space:** old traces are never deleted, so the free space fills up slowly.
 - **Test addresses:** with `EVAL_HOOKS=true`, anyone who finds `/api/eval/team` can create a team with 50 rupees. Set it to `false` when testing is over.
 - **Restart:** budgets stay, because they are in Upstash. The circuit breaker and the measured times start again.
 - **One copy only:** the circuit breaker is in memory, so do not raise the number of instances.

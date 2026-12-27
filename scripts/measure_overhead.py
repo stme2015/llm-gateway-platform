@@ -7,6 +7,7 @@ import time
 import uuid
 
 import httpx
+import redis
 import uvicorn
 
 from gateway import main
@@ -58,6 +59,8 @@ def run_round(client: httpx.Client, count: int, pause: float) -> list[dict[str, 
 
 if __name__ == "__main__":
     key = asyncio.run(create_team(f"measure-{uuid.uuid4()}", rpm=100_000))
+    # Fake answers must never reach the real traces.
+    settings.trace_stream = f"measure-{uuid.uuid4()}"
     main.ready_providers = lambda: [FAKE_AI]
     server = uvicorn.Server(
         uvicorn.Config(main.app, host="127.0.0.1", port=PORT, log_level="warning")
@@ -78,3 +81,4 @@ if __name__ == "__main__":
     finally:
         server.should_exit = True
         thread.join()
+        redis.from_url(settings.redis_url).delete(settings.trace_stream)

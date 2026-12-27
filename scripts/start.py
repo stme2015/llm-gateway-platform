@@ -14,10 +14,8 @@ def programs(port: str) -> list[list[str]]:
     gateway += ["--host", "0.0.0.0", "--port", port]
     # The circuit breaker lives in memory, so two gateway processes would not share it.
     gateway += ["--workers", "1", "--timeout-graceful-shutdown", str(STOP_SECONDS - 5)]
-    return [
-        gateway,
-        # Another program that must always run goes here, as its own list.
-    ]
+    worker = [sys.executable, "-m", "worker.main"]
+    return [gateway, worker]
 
 
 def run(commands: list[list[str]]) -> int:

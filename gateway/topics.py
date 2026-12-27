@@ -89,9 +89,13 @@ async def is_blocked(
             word = re.match(r"\W*(yes|no)\b", reply, re.I)
             if word:
                 return word[1].lower() == "yes", waited + call.waited
-            reason = "unclear reply"
-        except (GatewayError, TimeoutError) as e:
-            reason = type(e).__name__
+            reason = call.tries[-1]["error"] = "unclear reply"
+        except GatewayError as e:
+            reason = e.code
+        except TimeoutError:
+            reason = "too slow for a topic check"
+            if call.tries:
+                call.tries[-1]["error"] = reason
         finally:
             waited += call.waited
         log.warning("trace=%s topic check failed on %s: %s", trace_id, provider.model, reason)

@@ -29,10 +29,14 @@ class Times:
         return self.average.get((model, stream), 0.0)
 
 
+def choose_policy(wanted: str | None, team_policy: str) -> str:
+    return wanted if wanted in POLICIES else team_policy
+
+
 def make_order(
     providers: list[Provider], wanted: str | None, team_policy: str, times: Times, stream: bool
 ) -> list[Provider]:
-    policy = wanted if wanted in POLICIES else team_policy
+    policy = choose_policy(wanted, team_policy)
     if policy == "fastest":
         ranked = sorted(providers, key=lambda p: times.get(p.model, stream))
     elif policy == "cheapest":

@@ -13,6 +13,7 @@ from gateway.providers import Provider
 from gateway.routing import Times
 from scripts.create_team import create_team
 from shared.settings import settings
+from worker.main import move_batch
 
 BIG = Provider(
     "groq", "http://groq", "k", settings.groq_model, reasoning_effort="medium"
@@ -97,3 +98,36 @@ def new_call(ais, request=QUESTION, breakers=None):
 def team_headers(policy="best_quality", limits=None, **extra):
     key = asyncio.run(create_team(f"test-{uuid.uuid4()}", policy, **(limits or {})))
     return {"Authorization": f"Bearer {key}", **extra}
+
+
+async def save_traces(connection):
+    """Runs the worker until the stream is empty."""
+    while await move_batch(connection):
+        pass
+
+
+class Site:
+    """Sends questions, lets the worker save the traces, and reads the API paths."""
+
+    def __init__(self, gateway):
+        self.gateway = gateway
+        self.state = gateway.app.state
+
+    def ask(self, body=QUESTION, headers=None, **by_name):
+        self.ais = FakeAIs(**by_name)
+        self.state.http = self.ais.http()
+        headers = team_headers() if headers is None else headers
+        return self.gateway.post("/v1/chat/completions", json=body, headers=headers)
+
+    def save(self):
+        self.gateway.portal.call(self.state.traces.list.join)
+        self.gateway.portal.call(save_traces, self.state.redis)
+
+    def get(self, path):
+        return self.gateway.get(path)
+
+    def last(self):
+        """Saves everything, then returns the full newest trace."""
+        self.save()
+        newest = self.get("/api/traces").json()["traces"][0]
+        return self.get(f"/api/traces/{newest['id']}").json()

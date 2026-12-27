@@ -24,8 +24,8 @@ class Teams:
             return team
 
         team = await self.db.fetchrow(
-            "SELECT t.id, t.policy, t.token_budget, t.budget_inr, k.id AS key_id, k.rpm"
-            " FROM api_keys k JOIN teams t ON t.id = k.team_id WHERE k.key_hash = $1",
+            "SELECT t.id, t.policy, t.token_budget, t.budget_inr, t.blocked_topics,"
+            " k.id AS key_id, k.rpm FROM api_keys k JOIN teams t ON t.id = k.team_id WHERE k.key_hash = $1",
             key_hash,
         )
         # Wrong keys are not saved, or a stranger could fill the memory with them.

@@ -58,6 +58,7 @@ class Call:
         trace_id: str = "",
         timing: Timing | None = None,
         input_guess: int = 0,
+        usages: list[Usage] | None = None,
     ):
         self.http = http
         self.breakers = breakers
@@ -66,7 +67,8 @@ class Call:
         self.trace_id = trace_id
         self.timing = timing or Timing()
         self.input_guess = input_guess
-        self.usages: list[Usage] = []  # one for each try
+        # One for each try. Several calls for one customer request can share the list.
+        self.usages: list[Usage] = [] if usages is None else usages
         self.stream = bool(request.get("stream"))
         options = request.get("stream_options")
         self.wants_usage = isinstance(options, dict) and bool(options.get("include_usage"))
@@ -74,7 +76,9 @@ class Call:
         self.waited = 0.0  # time spent waiting for providers, not our own work
         self.last_failure: Failed | None = None
 
-    async def run(self, order: list[Provider], chaos: str | None = None) -> Answer:
+    async def run(
+        self, order: list[Provider], chaos: str | None = None, may_retry: bool = True
+    ) -> Answer:
         allowed = [p for p in order if p.name != chaos and self._can_do_tools(p)]
         if not allowed:
             raise GatewayError(503, "No AI provider is available for this request.", "no_provider")
@@ -86,7 +90,7 @@ class Call:
             if not self.breakers[provider.model].allow(self):
                 continue
             tried = True
-            answer = await self._try_provider(provider, may_retry=True)
+            answer = await self._try_provider(provider, may_retry)
             if answer:
                 return answer
 

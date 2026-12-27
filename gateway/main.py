@@ -9,16 +9,18 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from gateway import eval_hooks
+from gateway import eval_hooks, topics
 from gateway.breaker import Breaker
-from gateway.calls import Answer, Call
+from gateway.calls import Answer, Call, sse
 from gateway.errors import GatewayError, error
 from gateway.limits import Hold, Limits, finish_even_if_cancelled
-from gateway.providers import provider_names, ready_providers
+from gateway.privacy import hide_request
+from gateway.providers import Provider, provider_names, ready_providers
 from gateway.routing import Times, make_order
+from gateway.schema import Schema, as_pieces, read_schema
 from gateway.teams import Teams
 from gateway.timing import Timing
-from gateway.usage import tokens_in
+from gateway.usage import Usage, tokens_in
 from shared.db import database_url
 from shared.redis_client import connect_redis
 
@@ -108,6 +110,7 @@ async def chat_completions(request: Request) -> Response:
     timing = Timing()
     trace_id = uuid.uuid4().hex
     waited = 0.0
+    request.state.hidden = 0
     try:
         response, waited = await handle_chat(request, trace_id, timing)
     except GatewayError as e:
@@ -116,16 +119,37 @@ async def chat_completions(request: Request) -> Response:
 
     overhead_ms, parts = timing.finish(waited)
     response.headers["X-Tomato-Trace-Id"] = trace_id
+    response.headers["X-Tomato-Hidden"] = str(request.state.hidden)
     response.headers["X-Tomato-Overhead-Ms"] = f"{overhead_ms:.1f}"
     response.headers["Server-Timing"] = ", ".join(f"{n};dur={ms:.2f}" for n, ms in parts.items())
     log.info(
-        "trace=%s status=%s overhead=%.1f ms (%s)",
+        "trace=%s status=%s hidden=%s overhead=%.1f ms (%s)",
         trace_id,
         response.status_code,
+        request.state.hidden,
         overhead_ms,
         " ".join(f"{n}={ms:.1f}" for n, ms in parts.items()),
     )
     return response
+
+
+async def ask_with_schema(
+    call: Call, schema: Schema, order: list[Provider], chaos: str | None
+) -> Answer:
+    answer = await call.run(order, chaos)
+    wrong = schema.find_errors(answer.reply)
+    if wrong:
+        log.info("trace=%s model=%s repairing JSON", call.trace_id, answer.provider.model)
+        call.request = schema.ask_repair(call.request, *wrong)
+        # sorted() moves the same AI to the front and keeps the others as backups.
+        order = sorted(order, key=lambda p: p != answer.provider)
+        answer = await call.run(order, chaos)
+        if schema.find_errors(answer.reply):
+            raise GatewayError(
+                502, "The AI's answer did not fit the JSON schema, even after a repair.",
+                "schema_failed",
+            )
+    return answer
 
 
 async def handle_chat(request: Request, trace_id: str, timing: Timing) -> tuple[Response, float]:
@@ -146,6 +170,25 @@ async def handle_chat(request: Request, trace_id: str, timing: Timing) -> tuple[
     if problem:
         raise GatewayError(400, *problem)
 
+    with timing.part("hiding"):
+        try:
+            body, request.state.hidden = hide_request(body)
+        except RecursionError:
+            raise GatewayError(400, "The request is nested too deeply.", "invalid_json") from None
+
+    with timing.part("checking"):
+        blocked = team["blocked_topics"]
+        question = topics.newest_question(body["messages"]) if blocked else ""
+        if topics.has_blocked_word(blocked, question):
+            raise topics.refusal()
+        schema = read_schema(body)
+        wants_stream = bool(body.get("stream"))
+        options = body.get("stream_options")
+        wants_usage = isinstance(options, dict) and bool(options.get("include_usage"))
+        if schema:
+            body = schema.add_to(body)
+
+    chaos = chaos_provider(request)
     with timing.part("choosing"):
         providers = ready_providers()
         if not providers:
@@ -155,18 +198,43 @@ async def handle_chat(request: Request, trace_id: str, timing: Timing) -> tuple[
         order = make_order(
             providers, body.get("model"), team["policy"], state.times, bool(body.get("stream"))
         )
+        check, checkers = None, []
+        if question:
+            cheapest = make_order(providers, None, "cheapest", state.times, False)
+            checkers = topics.choose(cheapest, chaos, state.breakers)
+            check = topics.make_check(blocked, question)
+            check_guess = topics.guess(check, cheapest[0].model)
 
     with timing.part("limits"):
-        hold = await state.limits.reserve(team, body, len(raw), order[0].model)
+        hold = await state.limits.reserve(
+            team, body, len(raw), order[0].model, check_guess if checkers else None
+        )
+
+    usages: list[Usage] = []
+
+    def new_check(check_request: dict) -> Call:
+        # Short yes or no answers must not change the times that "fastest" uses.
+        return Call(
+            state.http, state.breakers, Times(), check_request, trace_id, timing,
+            check_guess.input_tokens, usages,
+        )
 
     call = Call(
-        state.http, state.breakers, state.times, body, trace_id, timing, tokens_in(len(raw))
+        state.http, state.breakers, state.times, body, trace_id, timing, tokens_in(len(raw)), usages
     )
     answer = None
+    waited = 0.0
     try:
-        answer = await call.run(order, chaos_provider(request))
+        if check:
+            is_blocked, waited = await topics.is_blocked(check, checkers, new_check, trace_id)
+            if is_blocked:
+                raise topics.refusal()
+        if schema:
+            answer = await ask_with_schema(call, schema, order, chaos)
+        else:
+            answer = await call.run(order, chaos)
     except GatewayError as e:
-        e.waited = call.waited
+        e.waited = waited + call.waited
         raise
     finally:
         # A stream is not over yet, so StreamReply corrects its budget at the end.
@@ -176,9 +244,16 @@ async def handle_chat(request: Request, trace_id: str, timing: Timing) -> tuple[
 
     if call.stream:
         response = StreamReply(call, answer, state.limits, hold)
+    elif wants_stream:
+        pieces = [sse(piece) for piece in as_pieces(answer.reply, wants_usage)]
+        response = Response(
+            "".join(pieces) + "data: [DONE]\n\n",
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache"},
+        )
     else:
         response = JSONResponse(answer.reply)
     response.headers["X-Tomato-Provider"] = answer.provider.name
     response.headers["X-Tomato-Model"] = answer.provider.model
     response.headers["X-Tomato-Fallback"] = "false" if answer.provider == order[0] else "true"
-    return response, call.waited
+    return response, waited + call.waited

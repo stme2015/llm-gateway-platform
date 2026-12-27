@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     total_seconds: float = 40
     try_seconds: float = 15
     stream_gap_seconds: float = 15
+    topic_check_seconds: float = 5
     retry_wait_seconds: float = 0.5
 
     redis_connect_timeout_seconds: float = 3

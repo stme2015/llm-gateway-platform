@@ -180,7 +180,9 @@ def test_time_of_each_part_adds_up_to_the_overhead(gateway):
     gateway.app.state.http = FakeAIs().http()
     r = gateway.post("/v1/chat/completions", json=QUESTION, headers=team_headers())
     parts = dict(p.split(";dur=") for p in r.headers["server-timing"].split(", "))
-    assert set(parts) == {"key", "reading", "choosing", "limits", "build", "cleaning", "other"}
+    assert set(parts) == {
+        "key", "reading", "hiding", "checking", "choosing", "limits", "build", "cleaning", "other"
+    }
     total = sum(float(ms) for ms in parts.values())
     assert total == pytest.approx(float(r.headers["x-tomato-overhead-ms"]), abs=0.15)
 

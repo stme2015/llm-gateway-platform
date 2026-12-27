@@ -2,7 +2,7 @@
 
 An OpenAI-compatible gateway for Tomato's product teams, and a refund agent that uses it.
 
-**Status:** step 3. The gateway picks an AI by team policy, streams answers, supports tools, switches AI when one fails, and enforces rate limits and monthly budgets.
+**Status:** step 4. The gateway picks an AI by team policy, streams answers, supports tools, switches AI when one fails, and enforces rate limits and monthly budgets. It hides private details, refuses blocked topics and checks JSON answers.
 
 ## Run it (Windows)
 1. Copy `.env.example` to `.env` and fill in the keys and model names.
@@ -17,7 +17,7 @@ To put it online, see `docs/DEPLOY.md`.
 
 Tests, with fake AIs: `.venv\Scripts\python -m pytest -q`. Tests use a pretend AI, to save money and to create failures. The running app uses real AIs.
 
-Real checks, use quota and need a running gateway: `.venv\Scripts\python -m scripts.check_gateway` and `.venv\Scripts\python -m scripts.check_limits`
+Real checks, use quota and need a running gateway: `.venv\Scripts\python -m scripts.check_gateway`, `.venv\Scripts\python -m scripts.check_limits` and `.venv\Scripts\python -m scripts.check_guardrails`
 
 Our own time per request, with a fake AI: `.venv\Scripts\python -m scripts.measure_overhead`
 

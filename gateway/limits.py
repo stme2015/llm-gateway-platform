@@ -68,6 +68,15 @@ return {'ok', 0}
 
 
 @dataclass
+class Part:
+    """The guessed size of one AI call."""
+
+    model: str
+    input_tokens: int
+    output_tokens: int
+
+
+@dataclass
 class Hold:
     """What was set aside for one request."""
 
@@ -93,8 +102,13 @@ class Limits:
         self.redis = connection
         self.script = connection.register_script(RESERVE)
 
-    async def reserve(self, team, request: dict, body_bytes: int, model: str) -> Hold:
-        input_guess, output_guess = tokens_in(body_bytes), guess_output(request)
+    async def reserve(
+        self, team, request: dict, body_bytes: int, model: str, check: Part | None = None
+    ) -> Hold:
+        """"check" is a second AI call that this request needs, if any."""
+        parts = [Part(model, tokens_in(body_bytes), guess_output(request))]
+        if check:
+            parts.append(check)
         hold = Hold(uuid.uuid4().hex, team["id"], month_key(team["id"]))
         no_limit = -1
         tokens, money = team["token_budget"], team["budget_inr"]
@@ -106,8 +120,8 @@ class Limits:
                     team["rpm"],
                     no_limit if tokens is None else tokens,
                     no_limit if money is None else int(money * 1_000_000),
-                    input_guess + output_guess,
-                    cost(model, input_guess, output_guess),
+                    sum(p.input_tokens + p.output_tokens for p in parts),
+                    sum(cost(p.model, p.input_tokens, p.output_tokens) for p in parts),
                     HOLD_MS,
                 ],
             )

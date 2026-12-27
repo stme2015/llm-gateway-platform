@@ -37,6 +37,7 @@ The tables are created when the gateway starts.
 | `SARVAM_API_KEY` | | key from Sarvam |
 | `GNANI_API_KEY` | | key from Gnani |
 | `EVAL_HOOKS` | for the test program | `true` opens `/api/eval/...` |
+| `ADMIN_PASSWORD` | for changes | a long password you make up. Without it, nobody can save prompts, promote, change teams or start an eval |
 | `USD_TO_INR` | no | rupees for one dollar |
 
 Do not set `PORT`: Render gives it. Model names have defaults, so they are not needed.
@@ -59,6 +60,7 @@ Do not set `PORT`: Render gives it. Model names have defaults, so they are not n
 - **Upstash limit:** 500,000 commands a month. The worker checks for new traces every 15 seconds, which is 172,800 commands in 30 days. One answered request uses 17 or 18. So there is room for about 18,000 requests a month. `WORKER_SECONDS=30` saves half of the worker's commands.
 - **Demo team:** the gateway creates the team `demo` at start, with 30 requests a minute and 20 rupees a month. Anyone can use it without a key, and can use up the free AI calls of the day for all teams.
 - **One gateway for each database:** every start makes a new demo key. If a second gateway starts on the same database, the demo of the first one stops working until it restarts.
+- **Eval run:** `POST /api/evals/runs` with the header `X-Admin-Password`. A full run makes 60 AI calls and takes about 4 to 5 minutes. Keep the site awake until its status is `done`. If it sleeps, the run continues at the next start. At most 2 runs a day.
 - **Open pages:** `/api/summary` and `/api/traces` need no key. Anyone can read the first 300 letters of every question and answer. Phone, email, Aadhaar and PAN are hidden, but names and addresses are not.
 - **Neon space:** old traces are never deleted, so the free space fills up slowly.
 - **Test addresses:** with `EVAL_HOOKS=true`, anyone who finds `/api/eval/team` can create a team with 50 rupees. Set it to `false` when testing is over.

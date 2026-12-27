@@ -48,7 +48,7 @@ GROUP BY 1
 LIST_COLUMNS = (
     "number, id, created_at, team, policy, provider, model, input_tokens, output_tokens,"
     " cost_micro_inr, total_ms, overhead_ms, cache_hit, fallback, stream, status, error, hidden,"
-    " session, question"
+    " session, question, prompt, prompt_version"
 )
 
 

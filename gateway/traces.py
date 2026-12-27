@@ -86,6 +86,8 @@ class Trace:
     hidden: int = 0
     session: str | None = None
     question: str | None = None
+    prompt: str | None = None
+    prompt_version: int | None = None
     answer: AnswerText = field(default_factory=AnswerText)
 
     def set_session(self, header: str | None) -> None:
@@ -96,6 +98,7 @@ class Trace:
         same = (
             "id", "created_at", "team_id", "team", "policy", "provider", "model", "tries",
             "fallback", "stream", "status", "error", "hidden", "session", "question",
+            "prompt", "prompt_version",
         )
         return {
             **{name: getattr(self, name) for name in same},

@@ -2,7 +2,7 @@
 
 An OpenAI-compatible gateway for Tomato's product teams, and a refund agent that uses it.
 
-**Status:** step 6. The gateway picks an AI by team policy, streams answers, supports tools, switches AI when one fails, and enforces rate limits and monthly budgets. It hides private details, refuses blocked topics and checks JSON answers. It saves a trace of every request. A refund agent runs through it.
+**Status:** step 7. The gateway picks an AI by team policy, streams answers, supports tools, switches AI when one fails, and enforces rate limits and monthly budgets. It hides private details, refuses blocked topics and checks JSON answers. It saves a trace of every request. A refund agent runs through it. Prompts have versions, and an eval compares two versions on two models.
 
 ## Run it (Windows)
 1. Copy `.env.example` to `.env` and fill in the keys and model names.
@@ -23,6 +23,10 @@ Tests, with fake AIs: `.venv\Scripts\python -m pytest -q`. Tests use a pretend A
 Real checks, use quota and need a running gateway: `.venv\Scripts\python -m scripts.check_gateway`, `.venv\Scripts\python -m scripts.check_limits`, `.venv\Scripts\python -m scripts.check_guardrails` and, with the worker running too, `.venv\Scripts\python -m scripts.check_traces`
 
 Refund agent, with the gateway running: `POST /api/refund/chat` with `{"message": "ORD-102 came late, I want a refund"}`. The sample orders are ORD-101 to ORD-112. Real check, uses quota and needs the worker too: `.venv\Scripts\python -m scripts.check_refunds`
+
+Prompts, evals and teams: `/api/prompts`, `/api/evals/runs` and `/api/teams`. Anyone can read them. Changes need the header `X-Admin-Password`, which must match `ADMIN_PASSWORD` in `.env`.
+
+Small real eval, 2 cases and 8 AI calls, needs the worker too: `.venv\Scripts\python -m scripts.check_evals`
 
 Screens ask questions at `/api/demo/chat/completions`, which works like `/v1/chat/completions` but needs no key. It uses the shared team `demo` (30 requests a minute, 20 rupees a month).
 

@@ -34,6 +34,16 @@ class Settings(BaseSettings):
     # Every check costs one Redis command, day and night.
     worker_seconds: float = 15
 
+    prompt_memory_seconds: float = 10
+    # Needed only for changes. Without it, every change is refused.
+    admin_password: str = ""
+
+    evals_team: str = "evals"
+    evals_rpm: int = 20
+    evals_budget_inr: int = 10
+    # For each model. Groq allows 10, and a retry or repair also needs room.
+    eval_calls_a_minute: float = 8
+
     demo_team: str = "demo"
     demo_rpm: int = 30
     demo_budget_inr: int = 20

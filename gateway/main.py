@@ -10,13 +10,19 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from gateway import eval_hooks, topics
+from control_plane import evals as eval_paths
+from control_plane import prompts as prompt_paths
+from control_plane import teams as team_paths
 from control_plane import traces as trace_paths
+from control_plane.admin import PasswordGuard
 from gateway.breaker import Breaker
 from gateway.calls import Answer, Call, sse
 from gateway.demo import start_demo_team
 from gateway.errors import GatewayError, error
 from gateway.limits import Hold, Limits, finish_even_if_cancelled
+from gateway.prices import cost
 from gateway.privacy import hide_request
+from gateway.prompts import Prompts, add_prompt
 from gateway.providers import Provider, provider_names, ready_providers
 from gateway.routing import Times, choose_policy, make_order
 from gateway.schema import Schema, as_pieces, read_schema
@@ -47,6 +53,8 @@ async def lifespan(app: FastAPI):
     app.state.http = httpx.AsyncClient(timeout=None)
     app.state.agent_http = httpx.AsyncClient(base_url=settings.gateway_url, timeout=AGENT_SECONDS)
     app.state.demo_key = await start_demo_team(app.state.db)
+    app.state.password_guard = PasswordGuard()
+    app.state.prompts = Prompts(app.state.db)
     app.state.teams = Teams(app.state.db)
     app.state.limits = Limits(app.state.redis)
     # Its own connection, so that slow traces never hold up the limits.
@@ -67,6 +75,14 @@ app = FastAPI(title="Tomato gateway", lifespan=lifespan)
 app.include_router(eval_hooks.router)
 app.include_router(trace_paths.router)
 app.include_router(refund_api.router)
+app.include_router(prompt_paths.router)
+app.include_router(eval_paths.router)
+app.include_router(team_paths.router)
+
+
+@app.exception_handler(GatewayError)
+async def show_error(request: Request, e: GatewayError) -> Response:
+    return error(e.status, e.message, e.code, e.headers)
 
 
 def find_problem(body) -> tuple[str, str] | None:
@@ -81,6 +97,8 @@ def find_problem(body) -> tuple[str, str] | None:
             return "'tool_calls' must be a list of objects.", "invalid_messages"
     if not isinstance(body.get("model", ""), str):
         return "'model' must be text.", "invalid_model"
+    if not isinstance(body.get("fallback", True), bool):
+        return "'fallback' must be true or false.", "invalid_fallback"
     return None
 
 
@@ -160,6 +178,12 @@ async def answer_chat(request: Request, authorization: str) -> Response:
     overhead_ms, parts = timing.finish(waited)
     response.headers["X-Tomato-Trace-Id"] = trace.id
     response.headers["X-Tomato-Hidden"] = str(trace.hidden)
+    if trace.prompt:
+        response.headers["X-Tomato-Prompt"] = f"{trace.prompt}@{trace.prompt_version}"
+    # The cost of a stream is known only when it ends, and headers are sent first.
+    if not isinstance(response, StreamReply):
+        micro = sum(cost(u.model, *u.tokens) for u in trace.usages)
+        response.headers["X-Tomato-Cost-Inr"] = f"{micro / 1_000_000:.6f}"
     response.headers["X-Tomato-Overhead-Ms"] = f"{overhead_ms:.1f}"
     response.headers["Server-Timing"] = ", ".join(f"{n};dur={ms:.2f}" for n, ms in parts.items())
     log.info(
@@ -221,6 +245,16 @@ async def handle_chat(
     if problem:
         raise GatewayError(400, *problem)
 
+    may_switch = body.pop("fallback", True)
+    size = len(raw)
+    if body.get("prompt") is not None:
+        with timing.part("prompt"):
+            body, prompt = await add_prompt(state.prompts, body)
+            trace.prompt, trace.prompt_version = prompt["name"], prompt["version"]
+            size += len(prompt["text"].encode())
+    else:
+        body.pop("prompt", None)
+
     with timing.part("hiding"):
         try:
             body, trace.hidden = hide_request(body)
@@ -254,6 +288,8 @@ async def handle_chat(
         order = make_order(
             providers, body.get("model"), team["policy"], state.times, bool(body.get("stream"))
         )
+        if not may_switch:
+            order = order[:1]
         check, checkers = None, []
         if question:
             cheapest = make_order(providers, None, "cheapest", state.times, False)
@@ -263,7 +299,7 @@ async def handle_chat(
 
     with timing.part("limits"):
         hold = await state.limits.reserve(
-            team, body, len(raw), order[0].model, check_guess if checkers else None
+            team, body, size, order[0].model, check_guess if checkers else None
         )
 
     def new_check(check_request: dict) -> Call:
@@ -275,7 +311,7 @@ async def handle_chat(
 
     call = Call(
         state.http, state.breakers, state.times, body, trace.id, timing,
-        tokens_in(len(raw)), trace.usages, trace.tries,
+        tokens_in(size), trace.usages, trace.tries,
     )
     answer = None
     waited = 0.0
